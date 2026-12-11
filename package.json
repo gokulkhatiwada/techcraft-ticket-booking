@@ -1,0 +1,29 @@
+{
+  "name": "techcraft-ticket-booking",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "db:up": "docker compose -f infra/docker/docker-compose.yml up -d --build",
+    "db:down": "docker compose -f infra/docker/docker-compose.yml down",
+    "db:reset": "docker compose -f infra/docker/docker-compose.yml down && rm -rf infra/docker/volume/postgresdata && docker compose -f infra/docker/docker-compose.yml up -d",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.29.0",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.29.0",
+  "type": "module",
+  "devDependencies": {
+    "turbo": "^2.11.14"
+  }
+}

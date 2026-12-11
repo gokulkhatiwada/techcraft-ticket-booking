@@ -1,0 +1,12 @@
+.idea
+.DS_Store
+node_modules
+.env
+infra/docker/volume/postgresdata
+dist
+build
+coverage
+.turbo
+.tsbuildinfo
+logs
+*.log
