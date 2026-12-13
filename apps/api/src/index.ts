@@ -2,14 +2,7 @@ import path from "path";
 import express from "express";
 import cors from "cors";
 import { Pool } from "pg";
-
-try {
-  process.loadEnvFile(path.resolve(import.meta.dirname, "../../../.env"));
-} catch (err) {
-  if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
-}
-
-console.log("env loaded");
+import "./env.js"
 
 const app = express();
 const port = Number(process.env.API_PORT) || 3000;

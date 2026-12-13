@@ -1,5 +1,5 @@
 {
-  "$schema": "https://turbo.build",
+  "$schema": "https://turborepo.com/schema.json",
   "tasks": {
     "dev": {
       "cache": false,
