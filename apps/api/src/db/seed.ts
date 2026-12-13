@@ -30,7 +30,7 @@ async function main() {
             id: EVENT_ID,
             name: "TechCraft Live 2027",
             venue: "Thapathali, Kathmandu",
-            startsAt: new Date("2027-01-01T06:00:00+05:45"),
+            startsAt: new Date("2026-12-31T14:15:00Z"),
             timezone: "Asia/Kathmandu",
         }).onConflictDoNothing();
 
