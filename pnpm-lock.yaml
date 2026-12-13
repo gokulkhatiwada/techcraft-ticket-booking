@@ -293,7 +293,11 @@ importers:
         specifier: ^8.4.0
         version: 8.4.2(@types/node@26.6.11)(@vitejs/devtools@0.8.3)(esbuild@0.28.2)(tsx@4.23.15)
 
-  packages/shared: {}
+  packages/shared:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
 packages:
 
