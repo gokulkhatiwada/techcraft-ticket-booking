@@ -1,31 +1,31 @@
-import path from "path";
-import express from "express";
-import cors from "cors";
-import { Pool } from "pg";
-import "./env.js"
+import "./env.js";
+import { createApp } from "./app.js";
+import { pool } from "./db/client.js";
+import { logger } from "./lib/logger.js";
 
-const app = express();
 const port = Number(process.env.API_PORT) || 3000;
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+const server = createApp().listen(port, () => {
+    logger.info(`API listening on http://localhost:${port}`);
 });
 
-app.use(cors({ origin: process.env.WEB_ORIGIN, credentials: true }));
-app.use(express.json());
+let shuttingDown = false;
+function shutdown(signal: NodeJS.Signals) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logger.info({ signal }, "shutting down");
 
+    server.close(async () => {
+        await pool.end();
+        logger.info("shutdown complete");
+        process.exit(0);
+    });
 
-app.get("/api/health", async (_req, res) => {
-  try {
-    await pool.query("SELECT 1");
-    res.json({ status: "ok", db: "connected" });
-  } catch (err) {
-    console.error("Database connection error:", err);
-    res.status(500).json({ status: "error", db: "disconnected" });
-  }
-});
+    setTimeout(() => {
+        logger.error("forced shutdown after 10s");
+        process.exit(1);
+    }, 10_000).unref();
+}
 
-
-app.listen(port, () => {
-  console.log(`API listening on http://localhost:${port}`);
-});
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
