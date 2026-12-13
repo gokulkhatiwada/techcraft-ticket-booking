@@ -12,6 +12,20 @@ export const TierAvailability = z.object({
 });
 export type TierAvailability = z.infer<typeof TierAvailability>;
 
+export const EventSummary = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  venue: z.string(),
+  startsAt: UtcTimestamp,
+  timezone: IanaTimeZone,
+});
+export type EventSummary = z.infer<typeof EventSummary>;
+
+
+// GET /api/events
+export const EventsResponse = z.array(EventSummary);
+export type EventsResponse = z.infer<typeof EventsResponse>;
+
 // GET /api/events/:id
 export const EventResponse = z.object({
   id: z.uuid(),
