@@ -12,7 +12,8 @@
     "db:seed": "tsx src/db/seed.ts",
     "db:studio": "drizzle-kit studio",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "loadtest": "tsx scripts/loadtest.ts"
   },
   "keywords": [],
   "author": "",

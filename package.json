@@ -12,7 +12,9 @@
     "db:migrate": "pnpm --filter api db:migrate",
     "db:seed": "pnpm --filter api db:seed",
     "db:setup": "pnpm db:migrate && pnpm db:seed",
-    "test": "turbo run test"
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "loadtest": "pnpm --filter api loadtest"
   },
   "keywords": [],
   "author": "",
