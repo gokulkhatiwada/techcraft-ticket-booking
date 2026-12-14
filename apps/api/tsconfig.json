@@ -13,5 +13,5 @@
     "verbatimModuleSyntax": true,
     "sourceMap": true
   },
-  "include": ["src", "drizzle.config.ts"]
+  "include": ["src", "drizzle.config.ts", "tests", "vitest.config.ts"]
 }
