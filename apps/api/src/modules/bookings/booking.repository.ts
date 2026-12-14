@@ -1,5 +1,5 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
-import { HOLD_MINUTES, type TierCode } from "@techcraft/shared";
+import { and, asc, desc, eq, gt, inArray, lte, sql } from "drizzle-orm";
+import { HOLD_MINUTES, type BookingStatus, type FailureReason, type TierCode } from "@techcraft/shared";
 import { db } from "../../db/client.js";
 import type { Executor, Tx } from "../../db/transaction.js";
 import { bookingItems, bookings, ticketTiers, tickets } from "../../db/schema.js";
@@ -21,14 +21,9 @@ export const findBookingIdByKey = async (userId: string, key: string, ex: Execut
 
 /**
  *
- * concurrency: if another transaction is inserting the same (user_id, idempotency_key)
- * right now, postgres makes this insert wait on the unique index until that transaction
- * ends. if it committed, we hit the conflict and get no row (the caller replays it).
- * if it rolled back (e.g. SOLD_OUT), our insert goes through. So multiple parallel requests
- * with one key produce exactly one booking.
- *
- * now() is fixed for the whole transaction, so hold_expires_at here and held_until on
- * the claimed tickets are exactly equal.
+ * concurrency: postgres makes this insert wait on the unique index until that transaction
+ * ends. if it committed, we hit the conflict and get no row.
+ * if it rolled back (e.g. SOLD_OUT), our insert goes through
  */
 export const insertBookingIfNew = async (
     values: { userId: string; eventId: string; idempotencyKey: string; totalCents: number },
@@ -122,3 +117,87 @@ export const findBookingTickets = (bookingId: string, ex: Executor = db) =>
         .from(tickets)
         .where(eq(tickets.bookingId, bookingId))
         .orderBy(asc(tickets.id));
+
+export const findBookingsByUser = (userId: string, limit = 50, ex: Executor = db) =>
+    ex
+        .select({
+            id: bookings.id,
+            eventId: bookings.eventId,
+            status: bookings.status,
+            totalCents: bookings.totalCents,
+            holdExpiresAt: bookings.holdExpiresAt,
+            failureReason: bookings.failureReason,
+            createdAt: bookings.createdAt,
+        })
+        .from(bookings)
+        .where(eq(bookings.userId, userId))
+        .orderBy(desc(bookings.createdAt), desc(bookings.id))
+        .limit(limit);
+
+export const findItemsForBookings = (ids: string[], ex: Executor = db) =>
+    ex
+        .select({
+            bookingId: bookingItems.bookingId,
+            tier: ticketTiers.code,
+            quantity: bookingItems.quantity,
+            unitPriceCents: bookingItems.unitPriceCents,
+        })
+        .from(bookingItems)
+        .innerJoin(ticketTiers, eq(ticketTiers.id, bookingItems.tierId))
+        .where(inArray(bookingItems.bookingId, ids));
+
+export const findTicketsForBookings = (ids: string[], ex: Executor = db) =>
+    ex
+        .select({ bookingId: tickets.bookingId, id: tickets.id, label: tickets.label })
+        .from(tickets)
+        .where(inArray(tickets.bookingId, ids))
+        .orderBy(asc(tickets.id));
+
+/**
+ * hold: "live"    only while hold_expires_at > now() (confirm)
+ *       "expired" only once the hold has run out (expiry), db clock
+ *       "any"     regardless of the hold (fail, cancel)
+ */
+export const transition = async (
+    id: string,
+    to: Exclude<BookingStatus, "PENDING">,
+    tx: Tx,
+    opts: { hold: "live" | "expired" | "any"; reason?: FailureReason },
+) => {
+    const holdCond =
+        opts.hold === "live"
+            ? gt(bookings.holdExpiresAt, sql`now()`)
+            : opts.hold === "expired"
+              ? lte(bookings.holdExpiresAt, sql`now()`)
+              : undefined;
+    const rows = await tx
+        .update(bookings)
+        .set({ status: to, failureReason: opts.reason ?? null, updatedAt: sql`now()` })
+        .where(and(eq(bookings.id, id), eq(bookings.status, "PENDING"), holdCond))
+        .returning({ id: bookings.id });
+    return rows.length === 1;
+};
+
+
+export const releaseTickets = async (bookingId: string, tx: Tx) => {
+    const rows = await tx
+        .update(tickets)
+        .set({ status: "AVAILABLE", bookingId: null, heldUntil: null, updatedAt: sql`now()` })
+        .where(and(eq(tickets.bookingId, bookingId), eq(tickets.status, "HELD")))
+        .returning({ id: tickets.id });
+    return rows.length;
+};
+
+// returns how many tickets were sold, the caller compares it with the booked quantity
+export const sellTickets = async (bookingId: string, tx: Tx) => {
+    const rows = await tx
+        .update(tickets)
+        .set({ status: "SOLD", heldUntil: null, updatedAt: sql`now()` })
+        .where(and(eq(tickets.bookingId, bookingId), eq(tickets.status, "HELD")))
+        .returning({ id: tickets.id });
+    return rows.length;
+};
+
+// row lock on the booking, serialises writers that can't use a status guard
+export const lockBooking = (id: string, tx: Tx) =>
+    tx.select({ id: bookings.id }).from(bookings).where(eq(bookings.id, id)).for("update");

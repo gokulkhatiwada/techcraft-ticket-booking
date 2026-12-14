@@ -10,6 +10,7 @@ process.env.DATABASE_URL = url.toString();
 process.env.LOG_LEVEL = "silent";
 process.env.NODE_ENV = "test";
 process.env.DB_POOL_MAX = "40";
+process.env.PAYMENT_DELAY_MS = "0";
 
 export default defineConfig({
     test: {

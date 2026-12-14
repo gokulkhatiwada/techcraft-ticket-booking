@@ -5,7 +5,7 @@ import {errorHandler, notFoundHandler} from "./middleware/errorHandler.js";
 import {healthRouter} from "./modules/health/health.routes.js";
 import {usersRouter} from "./modules/users/user.routes.js";
 import {eventsRouter} from "./modules/events/event.routes.js";
-import {bookingsRouter} from "./modules/bookings/booking.routes.js";
+import {bookingsRouter, meRouter} from "./modules/bookings/booking.routes.js";
 
 export function createApp() {
     const app = express();
@@ -28,6 +28,7 @@ export function createApp() {
     app.use("/api/users", usersRouter);
     app.use("/api/events", eventsRouter);
     app.use("/api/bookings", bookingsRouter);
+    app.use("/api/me", meRouter);
 
     app.use(notFoundHandler);
     app.use(errorHandler);

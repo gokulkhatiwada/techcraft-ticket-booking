@@ -14,12 +14,7 @@ class InsufficientTickets extends Error {
     }
 }
 
-/**
- * Under read commit, a row that another transaction changed between our snapshot and
- * our lock is re-checked and dropped, so one claim can return fewer rows than exist.
- * each statement takes a fresh snapshot, so retrying for the remainder (same transaction,
- * locks kept) closes most of that gap. Stop when an attempt finds nothing.
- */
+
 async function claimAll(bookingId: string, tierId: string, qty: number, tx: Parameters<typeof repo.claimTickets>[3]) {
     let claimed = 0;
     for (let attempt = 0; attempt < 3 && claimed < qty; attempt++) {
@@ -44,7 +39,7 @@ export async function getBookingDetails(id: string): Promise<BookingResponse & {
     };
 }
 
-const toResponse = ({userId: _u, ...rest}: BookingResponse & { userId: string }): BookingResponse => rest;
+export const toResponse = ({userId: _u, ...rest}: BookingResponse & { userId: string }): BookingResponse => rest;
 
 // same key must mean the same request, refuse different body
 function assertSameRequest(existing: BookingResponse, input: CreateBookingRequest) {
@@ -137,4 +132,51 @@ export async function createBooking(
             {tier: err.tier, available},
         );
     }
+}
+
+/**
+ * expire a PENDING booking whose hold has run out and free its tickets
+ */
+export async function expireIfDue(id: string): Promise<boolean> {
+    return withTransaction(async (tx) => {
+        if (!(await repo.transition(id, "EXPIRED", tx, {hold: "expired"}))) return false;
+        await repo.releaseTickets(id, tx);
+        return true;
+    });
+}
+
+// DELETE /api/bookings/:id, release a hold early
+export async function cancelBooking(userId: string, id: string): Promise<BookingResponse> {
+    const booking = await getBookingDetails(id);
+    if (booking.userId !== userId) throw notFound("Booking");
+
+    const cancelled = await withTransaction(async (tx) => {
+        if (!(await repo.transition(id, "CANCELLED", tx, {hold: "any"}))) return false;
+        await repo.releaseTickets(id, tx);
+        return true;
+    });
+
+    const current = toResponse(await getBookingDetails(id));
+    if (cancelled || current.status === "CANCELLED") return current;
+    throw new AppError("INVALID_STATE", `Booking is already ${current.status.toLowerCase()}`, {
+        status: current.status,
+    });
+}
+
+export async function listMyBookings(userId: string): Promise<BookingResponse[]> {
+    const rows = await repo.findBookingsByUser(userId);
+    if (rows.length === 0) return [];
+    const ids = rows.map((b) => b.id);
+    const [items, tickets] = await Promise.all([repo.findItemsForBookings(ids), repo.findTicketsForBookings(ids)]);
+
+    return rows.map((b) => ({
+        ...b,
+        holdExpiresAt: b.holdExpiresAt.toISOString(),
+        createdAt: b.createdAt.toISOString(),
+        items: items
+            .filter((i) => i.bookingId === b.id)
+            .sort((x, y) => TIER_ORDER.indexOf(x.tier) - TIER_ORDER.indexOf(y.tier))
+            .map(({bookingId: _b, ...i}) => i),
+        tickets: tickets.filter((t) => t.bookingId === b.id).map(({bookingId: _b, ...t}) => t),
+    }));
 }

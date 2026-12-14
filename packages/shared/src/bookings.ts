@@ -35,6 +35,10 @@ export const PaymentRequest = z.object({outcome: PaymentOutcome});
 export type PaymentRequest = z.infer<typeof PaymentRequest>;
 
 
+// why a booking ended FAILED, the ui picks its message from this
+export const FailureReason = z.enum(["PAYMENT_DECLINED", "HOLD_EXPIRED_AFTER_PAYMENT"]);
+export type FailureReason = z.infer<typeof FailureReason>;
+
 // sync with the booking_status db enum schema
 export const BookingStatus = z.enum(["PENDING", "CONFIRMED", "FAILED", "EXPIRED", "CANCELLED"]);
 export type BookingStatus = z.infer<typeof BookingStatus>;

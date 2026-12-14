@@ -17,3 +17,14 @@ export const getBookingController: RequestHandler = async (_req, res) => {
     const booking = await service.getBooking(res.locals.userId as string, id);
     res.set("Cache-Control", "no-store").json(booking);
 };
+
+export const cancelBookingController: RequestHandler = async (_req, res) => {
+    const { id } = res.locals.params as { id: string };
+    const booking = await service.cancelBooking(res.locals.userId as string, id);
+    res.set("Cache-Control", "no-store").json(booking);
+};
+
+export const myBookingsController: RequestHandler = async (_req, res) => {
+    const bookings = await service.listMyBookings(res.locals.userId as string);
+    res.set("Cache-Control", "no-store").json(bookings);
+};
